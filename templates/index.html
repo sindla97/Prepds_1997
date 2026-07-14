@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PrepDS 1997</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="question-picker">
+          <label for="question-select">Question</label>
+          <select id="question-select"></select>
+        </div>
+
+        <div class="tab-switcher" role="tablist">
+          <button class="tab-btn active" data-tab="instructions">Instructions</button>
+          <button class="tab-btn" data-tab="tests">Test Cases</button>
+        </div>
+
+        <div id="instructions-view" class="content-view active">
+          <h1 id="challenge-title"></h1>
+          <p id="challenge-difficulty" class="subtitle"></p>
+          <p id="challenge-category" class="category-pill"></p>
+          <h2>Task</h2>
+          <p id="challenge-instructions"></p>
+          <h3>Sample input</h3>
+          <pre id="sample-input"></pre>
+        </div>
+
+        <div id="tests-view" class="content-view">
+          <h2>Test cases</h2>
+          <ul id="tests-list"></ul>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <section class="editor-panel">
+          <div class="toolbar">
+            <span>solution.py</span>
+            <div class="toolbar-actions">
+              <button id="run-btn">Run tests</button>
+              <button id="reset-btn">Reset</button>
+            </div>
+          </div>
+          <textarea id="code-editor"></textarea>
+        </section>
+
+        <section class="terminal-panel">
+          <div class="terminal-header">Terminal</div>
+          <pre id="terminal-output">Waiting for your code...</pre>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/script.js"></script>
+  </body>
+</html>

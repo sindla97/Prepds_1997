@@ -1,0 +1,222 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --bg: #07111f;
+  --panel: #0f1b2c;
+  --border: #243447;
+  --text: #f1f5f9;
+  --accent: #38bdf8;
+  --muted: #94a3b8;
+  --success: #4ade80;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  padding: 24px;
+  background: linear-gradient(180deg, #102032, #08111d);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.question-picker label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+#question-select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0c1726;
+  color: var(--text);
+}
+
+#question-select option {
+  color: var(--text);
+  background: #0c1726;
+}
+
+#question-select option:checked {
+  background: rgba(74, 222, 128, 0.2);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.tab-switcher {
+  display: flex;
+  gap: 8px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0c1726;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--accent);
+  color: #07222f;
+  font-weight: 700;
+}
+
+.content-view {
+  display: none;
+}
+
+.content-view.active {
+  display: block;
+}
+
+.sidebar h1 {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin-top: 0;
+}
+
+.category-pill {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+
+#challenge-instructions,
+#sample-input,
+#tests-list {
+  color: #dce7f4;
+  line-height: 1.55;
+}
+
+#sample-input,
+#tests-list {
+  background: rgba(255, 255, 255, 0.05);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: auto;
+}
+
+#tests-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+#tests-list li {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.workspace {
+  display: grid;
+  grid-template-rows: 1.3fr 0.7fr;
+}
+
+.editor-panel,
+.terminal-panel {
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: #0c1726;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-actions button {
+  margin-left: 8px;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  background: var(--accent);
+  color: #07222f;
+}
+
+#reset-btn {
+  background: #334155;
+  color: var(--text);
+}
+
+#code-editor {
+  width: 100%;
+  height: calc(100% - 48px);
+  border: none;
+  padding: 16px;
+  resize: none;
+  background: #02070f;
+  color: #f8fafc;
+  font-family: 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.terminal-panel {
+  background: #02070f;
+}
+
+.terminal-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#terminal-output {
+  padding: 16px;
+  margin: 0;
+  white-space: pre-wrap;
+  height: calc(100% - 48px);
+  overflow: auto;
+  font-family: 'Fira Code', 'Cascadia Code', monospace;
+  color: #cbd5e1;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .workspace {
+    grid-template-rows: 1fr 0.6fr;
+  }
+}
