@@ -17,6 +17,7 @@
         <div class="tab-switcher" role="tablist">
           <button class="tab-btn active" data-tab="instructions">Instructions</button>
           <button class="tab-btn" data-tab="tests">Test Cases</button>
+          <button class="tab-btn" data-tab="custom">Custom Tests</button>
         </div>
 
         <div id="instructions-view" class="content-view active">
@@ -33,6 +34,12 @@
           <h2>Test cases</h2>
           <ul id="tests-list"></ul>
         </div>
+
+        <div id="custom-view" class="content-view">
+          <h2>Custom tests</h2>
+          <p class="subtitle">Add your own sample input here. It will be run when you choose the custom test option.</p>
+          <textarea id="custom-test-editor" placeholder="Example: {&#39;name&#39;: [&#39;Ada&#39;], &#39;age&#39;: [30]}"></textarea>
+        </div>
       </aside>
 
       <main class="workspace">
@@ -40,7 +47,8 @@
           <div class="toolbar">
             <span>solution.py</span>
             <div class="toolbar-actions">
-              <button id="run-btn">Run tests</button>
+              <button id="run-base-btn">Run base case</button>
+              <button id="run-tests-btn">Run tests</button>
               <button id="reset-btn">Reset</button>
             </div>
           </div>

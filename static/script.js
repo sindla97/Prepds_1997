@@ -6,9 +6,11 @@ const sampleInputEl = document.getElementById('sample-input');
 const testsListEl = document.getElementById('tests-list');
 const codeEditor = document.getElementById('code-editor');
 const terminalOutput = document.getElementById('terminal-output');
-const runBtn = document.getElementById('run-btn');
+const runBaseBtn = document.getElementById('run-base-btn');
+const runTestsBtn = document.getElementById('run-tests-btn');
 const resetBtn = document.getElementById('reset-btn');
 const questionSelect = document.getElementById('question-select');
+const customTestEditor = document.getElementById('custom-test-editor');
 const tabButtons = document.querySelectorAll('.tab-btn');
 const contentViews = document.querySelectorAll('.content-view');
 
@@ -73,68 +75,17 @@ function attachEditorHandlers() {
 
 attachEditorHandlers();
 
-// --- Lazy-load Monaco editor (loads on first focus) ---
-let _monacoLoadPromise = null;
-function loadMonacoOnce() {
-  if (_monacoLoadPromise) return _monacoLoadPromise;
-  _monacoLoadPromise = new Promise((resolve, reject) => {
-    const loader = document.createElement('script');
-    loader.src = 'https://unpkg.com/monaco-editor@0.34.1/min/vs/loader.js';
-    loader.onload = () => {
-      // eslint-disable-next-line no-undef
-      require.config({ paths: { vs: 'https://unpkg.com/monaco-editor@0.34.1/min/vs' } });
-      // eslint-disable-next-line no-undef
-      require(['vs/editor/editor.main'], () => {
-        try {
-          const ta = document.getElementById('code-editor');
-          // create container next to textarea
-          const container = document.createElement('div');
-          container.id = 'monaco-editor-container';
-          container.style.height = ta.style.height || '100%';
-          container.style.width = '100%';
-          ta.parentNode.insertBefore(container, ta);
-          // initialize monaco editor
-          const editor = monaco.editor.create(container, {
-            value: ta.value,
-            language: 'python',
-            theme: 'vs-dark',
-            automaticLayout: true,
-            minimap: { enabled: false },
-            tabSize: 4
-          });
-          // hide textarea and attach getter
-          ta.style.display = 'none';
-          window._monacoEditor = editor;
-          resolve(editor);
-        } catch (err) {
-          reject(err);
-        }
-      });
-    };
-    loader.onerror = reject;
-    document.head.appendChild(loader);
-  });
-  return _monacoLoadPromise;
-}
-
-// trigger lazy load on first focus
-codeEditor.addEventListener('focus', () => {
-  if (window._monacoEditor) return;
-  loadMonacoOnce().catch((err) => console.error('Monaco load failed', err));
-});
-
-// Helper to get current code from either the Monaco editor or the textarea
+// Helper to get the current code from the textarea editor
 function getCurrentEditorValue() {
-  if (window._monacoEditor) return window._monacoEditor.getValue();
-  return codeEditor.value;
+  return codeEditor ? codeEditor.value : '';
 }
 
-// Helper to set code into editor(s)
+// Helper to set code into the textarea editor
 function setCurrentEditorValue(val) {
-  if (window._monacoEditor) {
-    window._monacoEditor.setValue(val);
+  const safeValue = val || '';
+  if (codeEditor) {
+    codeEditor.value = safeValue;
   }
-  codeEditor.value = val;
 }
 
 function setActiveTab(tabName) {
@@ -171,7 +122,7 @@ function saveCompletedChallenge(id) {
 }
 
 function clearTerminal() {
-  terminalOutput.textContent = 'Ready. Click Run tests to verify your solution.';
+  terminalOutput.textContent = 'Ready. Use Run base case for the sample input or Run tests for the built-in cases and your custom cases.';
 }
 
 tabButtons.forEach((btn) => {
@@ -187,8 +138,8 @@ async function loadChallenge(id = currentChallengeId) {
   categoryEl.textContent = challenge.category;
   instructionsEl.textContent = challenge.instructions;
   sampleInputEl.textContent = challenge.sample_input;
-  testsListEl.innerHTML = challenge.test_cases.map((test) => `<li><strong>${test.name}</strong><br>${test.input_data ? JSON.stringify(test.input_data) : ''}</li>`).join('');
-  codeEditor.value = challenge.starter_code;
+  testsListEl.innerHTML = challenge.test_cases.map((test) => `<li><strong>${test.name}</strong><br>${test.input_data ? (typeof test.input_data === 'string' ? test.input_data : JSON.stringify(test.input_data)) : ''}</li>`).join('');
+  setCurrentEditorValue(challenge.starter_code || '');
   clearTerminal();
   if (!questionSelect.querySelector(`option[value="${challenge.id}"]`)) {
     const option = document.createElement('option');
@@ -205,24 +156,59 @@ questionSelect.addEventListener('change', (event) => {
   loadChallenge(parseInt(event.target.value, 10));
 });
 
-runBtn.addEventListener('click', async () => {
-  terminalOutput.textContent = 'Running tests...';
-  const response = await fetch('/api/run', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: getCurrentEditorValue(), question_id: currentChallengeId })
-  });
-  const data = await response.json();
-  const summary = data.passed !== undefined ? `\n\nSummary: ${data.passed}/${data.total} tests passed.` : '';
-  const output = data.output || 'No output.';
+async function runChallenge(runMode = 'tests') {
+  terminalOutput.textContent = runMode === 'base_case' ? 'Running base case...' : 'Running tests...';
+  try {
+    const customCases = [];
+    const customText = customTestEditor ? customTestEditor.value.trim() : '';
+    if (customText) {
+      try {
+        const parsed = JSON.parse(customText);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          customCases.push({ name: 'custom case', input_data: parsed });
+        } else {
+          throw new Error('Custom data must be a JSON object like {"col": [1, 2]}');
+        }
+      } catch (err) {
+        terminalOutput.textContent = `Invalid custom test input.\n${err.message}`;
+        return;
+      }
+    }
 
-  if (data.passed === data.total && data.total > 0) {
-    saveCompletedChallenge(currentChallengeId);
-    terminalOutput.textContent = `${output}${summary}\n\nCompleted: this question is now marked as done.`;
-  } else {
-    terminalOutput.textContent = `${output}${summary}`;
+    const response = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: getCurrentEditorValue(),
+        question_id: currentChallengeId,
+        run_mode: runMode,
+        custom_cases: customCases
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    const summary = data.passed !== undefined ? `\n\nSummary: ${data.passed}/${data.total} tests passed.` : '';
+    const output = data.output || 'No output.';
+
+    if (!response.ok) {
+      terminalOutput.textContent = `${output}${summary}`;
+      return;
+    }
+
+    if (data.passed === data.total && data.total > 0) {
+      saveCompletedChallenge(currentChallengeId);
+      terminalOutput.textContent = `${output}${summary}\n\nCompleted: this question is now marked as done.`;
+    } else {
+      terminalOutput.textContent = `${output}${summary}`;
+    }
+  } catch (err) {
+    console.error('Run request failed', err);
+    terminalOutput.textContent = `Unable to run the tests.\n${err.message || 'Please refresh the page and try again.'}`;
   }
-});
+}
+
+runBaseBtn.addEventListener('click', () => runChallenge('base_case'));
+runTestsBtn.addEventListener('click', () => runChallenge('tests'));
 
 resetBtn.addEventListener('click', () => {
   clearTerminal();
@@ -271,15 +257,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     const cached = window._CHALLENGES_CACHE && window._CHALLENGES_CACHE[id];
     if (cached) {
       // reuse existing DOM update logic by copying challenge object locally
-          const challenge = cached;
-          currentChallengeId = challenge.id;
-          titleEl.textContent = challenge.title;
-          difficultyEl.textContent = `Difficulty: ${challenge.difficulty}`;
-          categoryEl.textContent = challenge.category;
-          instructionsEl.textContent = challenge.instructions;
-          sampleInputEl.textContent = challenge.sample_input;
-          testsListEl.innerHTML = challenge.test_cases.map((test) => `<li><strong>${test.name}</strong><br>${test.input_data ? JSON.stringify(test.input_data) : ''}</li>`).join('');
-          setCurrentEditorValue(challenge.starter_code);
+      const challenge = cached;
+      currentChallengeId = challenge.id;
+      titleEl.textContent = challenge.title;
+      difficultyEl.textContent = `Difficulty: ${challenge.difficulty}`;
+      categoryEl.textContent = challenge.category;
+      instructionsEl.textContent = challenge.instructions;
+      sampleInputEl.textContent = challenge.sample_input;
+      testsListEl.innerHTML = challenge.test_cases.map((test) => `<li><strong>${test.name}</strong><br>${test.input_data ? (typeof test.input_data === 'string' ? test.input_data : JSON.stringify(test.input_data)) : ''}</li>`).join('');
+      setCurrentEditorValue(challenge.starter_code);
       clearTerminal();
       questionSelect.value = challenge.id;
       renderCompletedStatus();

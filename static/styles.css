@@ -139,12 +139,14 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-rows: 1.3fr 0.7fr;
+  grid-template-rows: minmax(0, 1.3fr) minmax(220px, 0.7fr);
+  min-height: 0;
 }
 
 .editor-panel,
 .terminal-panel {
   border-bottom: 1px solid var(--border);
+  min-height: 0;
 }
 
 .toolbar {
@@ -172,9 +174,9 @@ body {
   color: var(--text);
 }
 
-#code-editor {
+#code-editor,
+#custom-test-editor {
   width: 100%;
-  height: calc(100% - 48px);
   border: none;
   padding: 16px;
   resize: none;
@@ -183,6 +185,16 @@ body {
   font-family: 'Fira Code', 'Cascadia Code', monospace;
   font-size: 14px;
   line-height: 1.5;
+}
+
+#code-editor {
+  height: calc(100% - 48px);
+}
+
+#custom-test-editor {
+  min-height: 140px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
 }
 
 .terminal-panel {

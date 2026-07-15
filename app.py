@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, jsonify
+import ast
 import pandas as pd
 import numpy as np
 import traceback
@@ -75,6 +76,40 @@ def expected_sort_and_rank(df):
     out = out.sort_values('score', ascending=False).reset_index(drop=True)
     out['rank'] = np.arange(1, len(out) + 1)
     return out
+
+
+def normalize_input(value):
+    if isinstance(value, pd.DataFrame):
+        return value
+    if isinstance(value, dict):
+        return pd.DataFrame(value)
+    if isinstance(value, str):
+        try:
+            parsed = ast.literal_eval(value)
+        except (ValueError, SyntaxError):
+            return value
+        if isinstance(parsed, dict):
+            return pd.DataFrame(parsed)
+        return parsed
+    return value
+
+
+def serialize_input(value):
+    if isinstance(value, pd.DataFrame):
+        return f"pd.DataFrame({value.to_dict(orient='list')})"
+    if isinstance(value, dict):
+        return f"pd.DataFrame({value})"
+    return value
+
+
+def serialize_challenge(challenge):
+    serialized = dict(challenge)
+    serialized['sample_input'] = serialize_input(challenge.get('sample_input'))
+    serialized['test_cases'] = [
+        {**case, 'input_data': serialize_input(case.get('input_data'))}
+        for case in challenge.get('test_cases', [])
+    ]
+    return serialized
 
 
 def build_challenges():
@@ -306,6 +341,12 @@ def build_challenges():
     ]
 
     for index, spec in enumerate(prep_specs, start=1):
+        test_cases = []
+        for case in spec['test_cases']:
+            case_copy = dict(case)
+            case_copy['input_data'] = normalize_input(case.get('input_data', {}))
+            test_cases.append(case_copy)
+
         challenges.append({
             'id': index,
             'title': spec['title'],
@@ -313,11 +354,11 @@ def build_challenges():
             'category': 'Data preprocessing',
             'instructions': spec['instructions'] + ' You may also load external datasets from sklearn.datasets or seaborn when prompted.',
             'starter_code': spec['starter_code'],
-            'sample_input': spec['sample_input'],
+            'sample_input': normalize_input(spec['sample_input']),
             'func_name': 'preprocess',
             'kind': 'dataframe',
             'expected_key': spec['expected_key'],
-            'test_cases': spec['test_cases']
+            'test_cases': test_cases
         })
 
     manip_specs = [
@@ -338,6 +379,12 @@ def build_challenges():
     ]
 
     for index, spec in enumerate(manip_specs, start=21):
+        test_cases = []
+        for case in spec['test_cases']:
+            case_copy = dict(case)
+            case_copy['input_data'] = normalize_input(case.get('input_data', {}))
+            test_cases.append(case_copy)
+
         challenges.append({
             'id': index,
             'title': spec['title'],
@@ -345,11 +392,11 @@ def build_challenges():
             'category': 'Data manipulation',
             'instructions': spec['instructions'] + ' You can load an external dataset from sklearn.datasets if you want more realistic examples.',
             'starter_code': spec['starter_code'],
-            'sample_input': spec['sample_input'],
+            'sample_input': normalize_input(spec['sample_input']),
             'func_name': 'transform',
             'kind': 'dataframe',
             'expected_key': spec['expected_key'],
-            'test_cases': spec['test_cases']
+            'test_cases': test_cases
         })
 
     model_specs = [
@@ -372,6 +419,12 @@ def build_challenges():
     ]
 
     for index, spec in enumerate(model_specs, start=35):
+        test_cases = []
+        for case in spec['test_cases']:
+            case_copy = dict(case)
+            case_copy['input_data'] = normalize_input(case.get('input_data', {}))
+            test_cases.append(case_copy)
+
         challenges.append({
             'id': index,
             'title': spec['title'],
@@ -379,10 +432,10 @@ def build_challenges():
             'category': 'Model building',
             'instructions': spec['instructions'] + ' You can use sklearn datasets such as load_diabetes or fetch_california_housing if you want more depth.',
             'starter_code': spec['starter_code'],
-            'sample_input': spec['sample_input'],
+            'sample_input': normalize_input(spec['sample_input']),
             'func_name': 'build_model',
             'kind': 'model',
-            'test_cases': spec['test_cases'],
+            'test_cases': test_cases,
             'threshold': spec['threshold']
         })
 
@@ -439,14 +492,14 @@ def index():
 @app.route('/api/challenges')
 def challenges_api():
     # return the full list of challenges in one request to improve frontend load
-    return jsonify(CHALLENGES)
+    return jsonify([serialize_challenge(challenge) for challenge in CHALLENGES])
 
 
 @app.route('/api/challenge')
 def challenge_api():
     challenge_id = request.args.get('id', 1, type=int)
     challenge = next((c for c in CHALLENGES if c['id'] == challenge_id), CHALLENGES[0])
-    return jsonify(challenge)
+    return jsonify(serialize_challenge(challenge))
 
 
 @app.route('/api/run', methods=['POST'])
@@ -454,6 +507,8 @@ def run_code():
     payload = request.get_json(force=True)
     question_id = int(payload.get('question_id', 1))
     code = payload.get('code', '')
+    run_mode = payload.get('run_mode', 'tests')
+    custom_cases = payload.get('custom_cases', []) or []
     output_lines = []
 
     try:
@@ -465,10 +520,29 @@ def run_code():
         if not func_name or func_name not in namespace or not callable(namespace[func_name]):
             raise Exception(f'Define a function named {func_name}.')
 
+        cases = []
+        if run_mode == 'base_case':
+            cases = [
+                {
+                    'name': 'base case',
+                    'input_data': challenge.get('sample_input')
+                }
+            ]
+        else:
+            cases = [
+                *challenge.get('test_cases', []),
+                *[
+                    {'name': case.get('name', 'custom case'), 'input_data': normalize_input(case.get('input_data', {}))}
+                    for case in custom_cases
+                ]
+            ]
+
         results = []
-        for case in challenge['test_cases']:
+        for case in cases:
             input_data = case.get('input_data', {})
-            df = pd.DataFrame(input_data)
+            df = input_data if isinstance(input_data, pd.DataFrame) else normalize_input(input_data)
+            if not isinstance(df, pd.DataFrame):
+                df = pd.DataFrame(input_data)
 
             if challenge['kind'] == 'model':
                 user_result = namespace[func_name](df)
